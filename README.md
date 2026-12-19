@@ -129,3 +129,13 @@ Folders:
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+## Outreach router (LinkedIn + email) — local fork
+
+This fork adds a LinkedIn + email router on top of FreeSender: **Router** (approval queue, both-channel activity), **Prospects** (email optional), **Flows** (invite → wait for acceptance → message, or hand off to a FreeSender email campaign, with branching on connected / has email) and **LinkedIn** (accounts, caps, provider).
+
+- Providers: `dry_run` (default, nothing leaves the app), `browser` (an executor in your own logged-in browser claims approved actions via `/api/router/executor/*`), `unipile` (hosted API; untested until credentials are added).
+- Every action waits for approval unless a flow is set to auto. A reply on LinkedIn or email stops every flow and FreeSender sequence for that person.
+- Runs on this Mac via launchd (`~/Library/LaunchAgents/com.dan.outreach.plist` → `scripts/local-run.sh`) at http://localhost:8795, firing the cron every minute.
+- `scripts/import-linkedin-campaign.mjs` mirrors an external LinkedIn campaign read-only; those people are tagged `locked` and cannot be enrolled in router flows.
+- `scripts/dry-run-e2e.mjs` runs an end-to-end dry-run check against the local server.

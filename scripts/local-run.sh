@@ -10,7 +10,13 @@ pnpm exec wrangler dev --port 8795 --ip 127.0.0.1 --test-scheduled &
 DEV=$!
 trap 'kill $DEV 2>/dev/null' EXIT TERM INT
 until curl -sf -o /dev/null http://127.0.0.1:8795/api/health; do kill -0 $DEV 2>/dev/null || exit 1; sleep 2; done
+TICK=0
 while kill -0 $DEV 2>/dev/null; do
   curl -sf -o /dev/null "http://127.0.0.1:8795/__scheduled?cron=*+*+*+*+*" || echo "$(date) cron tick failed"
+  # Every 15 minutes: read-only sync of the LinkedIn construction campaign (never writes to it).
+  if [ $((TICK % 15)) -eq 0 ] && [ -f "$HOME/.aside/u/0/outreach/linkedin-construction/state.json" ]; then
+    node scripts/import-linkedin-campaign.mjs || echo "$(date) campaign sync failed"
+  fi
+  TICK=$((TICK + 1))
   sleep 60
 done
