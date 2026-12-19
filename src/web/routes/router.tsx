@@ -900,7 +900,7 @@ function AccountCard({ a }: { a: Account }) {
           </div>
         ) : null}
         {form.provider === "browser" ? (
-          <Notice tone="info">Executor account id: <code className="font-mono">{a.id}</code>. The executor script lives in <code>executor/aside-executor.js</code> in the repo.</Notice>
+          <Notice tone="info">Executor account id: <code className="font-mono">{a.id}</code>. The executor itself is not built yet, so approved actions will wait in the queue until it is (or until you mark them done by hand).</Notice>
         ) : null}
         {a.lastError ? <Notice>{a.lastError}</Notice> : null}
         <div className="flex justify-end"><Button type="submit" disabled={save.isPending}>Save</Button></div>
