@@ -6,6 +6,7 @@ const TABLES = [
   "user", "account", "two_factor", "settings", "audit_log", "domains", "mailboxes", "messages", "suppressions", "lead_lists", "leads", "lead_list_members",
   "campaigns", "campaign_steps", "step_variants", "campaign_mailboxes", "campaign_leads", "send_jobs", "events",
   "placement_tests", "placement_results", "warmup_messages", "campaign_triggers", "api_keys", "webhooks",
+  "li_accounts", "prospects", "flows", "enrollments", "router_actions", "router_events",
 ];
 const PAGE = 2000;
 const ROWS_PER_FILE = 20_000;

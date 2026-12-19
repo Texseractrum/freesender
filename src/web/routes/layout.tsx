@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
-import { ChartColumn, ChevronRight, Ellipsis, Inbox, LayoutDashboard, LogOut, MessagesSquare, Search, Send, Settings, ShieldCheck, Users, X, type LucideIcon } from "lucide-react";
+import { ChartColumn, ChevronRight, Contact, Ellipsis, GitBranch, Network, Route, Inbox, LayoutDashboard, LogOut, MessagesSquare, Search, Send, Settings, ShieldCheck, Users, X, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
@@ -31,6 +31,15 @@ const NAV: { heading?: string; items: NavItem[] }[] = [
     ],
   },
   {
+    heading: "LinkedIn + email",
+    items: [
+      { to: "/router", label: "Router", icon: Route },
+      { to: "/prospects", label: "Prospects", icon: Contact },
+      { to: "/flows", label: "Flows", icon: GitBranch },
+      { to: "/linkedin", label: "LinkedIn", icon: Network },
+    ],
+  },
+  {
     heading: "Sending",
     items: [
       { to: "/inboxes", label: "Inboxes", icon: Inbox },
@@ -45,7 +54,7 @@ const COMMAND_PAGES: CommandPage[] = [...NAV.flatMap((g) => g.items), { to: "/se
 });
 // On a phone: four tabs at the bottom and a "More" sheet for the rest, as in a phone app.
 const TABS: NavItem[] = [NAV[0]!.items[0]!, NAV[0]!.items[1]!, NAV[1]!.items[0]!, NAV[1]!.items[1]!];
-const MORE: NavItem[] = [NAV[1]!.items[2]!, ...NAV[2]!.items, { to: "/settings", label: "Settings", icon: Settings }];
+const MORE: NavItem[] = [NAV[1]!.items[2]!, ...NAV[2]!.items, ...NAV[3]!.items, { to: "/settings", label: "Settings", icon: Settings }];
 const ALL_PAGES: NavItem[] = [...TABS, ...MORE];
 function pageTitle(pathname: string) {
   if (pathname === "/") return "Overview";

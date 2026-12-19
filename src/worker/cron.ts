@@ -1,3 +1,4 @@
+import { runRouter } from "./router";
 import { pollInbound, recheckDns, runAutoPause, runWarmup } from "./deliverability";
 import { runProbe } from "./probe";
 import { verifyPending } from "./address-check";
@@ -47,6 +48,8 @@ export async function runCron(env: Env, now = Date.now()): Promise<void> {
   if (minute % 5 === 0) await step("auto-pause", () => runAutoPause(env, db, now));
   if (minute % 10 === 0) await step("warm-up", () => runWarmup(env, db, now));
   await step("webhooks", () => deliverWebhooks(env, db, now));
+  // Outreach router: move LinkedIn + email flows along and carry out approved actions.
+  await step("router", () => runRouter(env, db, now));
   if (minute % 60 === 7) await step("ab-winners", () => runAbWinners(db));
   // Each sending domain about once a day, a few per hour.
   if (minute % 60 === 23) await step("dns", () => recheckDns(env, db, now));

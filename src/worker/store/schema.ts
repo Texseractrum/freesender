@@ -629,3 +629,138 @@ export const webhookDeliveries = sqliteTable(
   },
   (t) => [index("webhook_deliveries_due_idx").on(t.state, t.nextAttemptAt), index("webhook_deliveries_hook_idx").on(t.webhookId, t.createdAt)],
 );
+
+// ---------------------------------------------------------------------------
+// Outreach router: LinkedIn + email in one sequence (added 2026-12-19).
+// FreeSender's own tables stay the email engine; these sit beside them. A
+// prospect may have no email; an "email" step hands them to a FreeSender
+// campaign. Timestamps are plain epoch milliseconds.
+// ---------------------------------------------------------------------------
+
+export const liAccounts = sqliteTable("li_accounts", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  /** "dry_run" (default, never touches LinkedIn) | "browser" (an outside executor in your own logged-in browser claims actions) | "unipile" */
+  provider: text("provider").notNull().default("dry_run"),
+  profileSlug: text("profile_slug"),
+  /** "active" | "paused" */
+  status: text("status").notNull().default("active"),
+  dailyInvites: integer("daily_invites").notNull().default(20),
+  weeklyInvites: integer("weekly_invites").notNull().default(100),
+  dailyMessages: integer("daily_messages").notNull().default(30),
+  /** Unipile only: { dsn, accountId } in clear, API key sealed with CREDENTIALS_KEY. */
+  config: text("config", { mode: "json" }).$type<Record<string, string>>().notNull().default({}),
+  secret: text("secret"),
+  lastSyncAt: integer("last_sync_at"),
+  lastError: text("last_error"),
+  createdAt: integer("created_at").notNull(),
+  updatedAt: integer("updated_at").notNull(),
+});
+
+export const prospects = sqliteTable(
+  "prospects",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull().default(""),
+    firstName: text("first_name").notNull().default(""),
+    company: text("company").notNull().default(""),
+    title: text("title").notNull().default(""),
+    location: text("location").notNull().default(""),
+    linkedinUrl: text("linkedin_url"),
+    /** Lower-case vanity name from linkedin.com/in/<slug>. */
+    linkedinSlug: text("linkedin_slug"),
+    email: text("email"),
+    tier: text("tier").notNull().default(""),
+    score: integer("score"),
+    source: text("source").notNull().default("manual"),
+    tags: text("tags", { mode: "json" }).$type<string[]>().notNull().default([]),
+    custom: text("custom", { mode: "json" }).$type<Record<string, string>>().notNull().default({}),
+    /** "none" | "invited" | "connected" */
+    liStatus: text("li_status").notNull().default("none"),
+    invitedAt: integer("invited_at"),
+    connectedAt: integer("connected_at"),
+    lastMessagedAt: integer("last_messaged_at"),
+    repliedAt: integer("replied_at"),
+    /** "linkedin" | "email" */
+    repliedOn: text("replied_on"),
+    doNotContact: integer("do_not_contact", { mode: "boolean" }).notNull().default(false),
+    createdAt: integer("created_at").notNull(),
+    updatedAt: integer("updated_at").notNull(),
+  },
+  (t) => [uniqueIndex("prospects_slug_idx").on(t.linkedinSlug), index("prospects_email_idx").on(t.email), index("prospects_status_idx").on(t.liStatus)],
+);
+
+export const flows = sqliteTable("flows", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  /** "draft" | "active" | "paused" | "archived" */
+  status: text("status").notNull().default("draft"),
+  liAccountId: text("li_account_id"),
+  /** "every" = each action waits for your approval | "auto" = approved as soon as it is due */
+  approvalMode: text("approval_mode").notNull().default("every"),
+  steps: text("steps", { mode: "json" }).$type<unknown[]>().notNull().default([]),
+  createdAt: integer("created_at").notNull(),
+  updatedAt: integer("updated_at").notNull(),
+});
+
+export const enrollments = sqliteTable(
+  "enrollments",
+  {
+    id: text("id").primaryKey(),
+    flowId: text("flow_id").notNull(),
+    prospectId: text("prospect_id").notNull(),
+    /** "active" | "finished" | "stopped" | "replied" */
+    state: text("state").notNull().default("active"),
+    stepIndex: integer("step_index").notNull().default(0),
+    stepStartedAt: integer("step_started_at"),
+    nextDueAt: integer("next_due_at").notNull(),
+    stopReason: text("stop_reason"),
+    createdAt: integer("created_at").notNull(),
+    updatedAt: integer("updated_at").notNull(),
+  },
+  (t) => [uniqueIndex("enrollments_flow_prospect_idx").on(t.flowId, t.prospectId), index("enrollments_due_idx").on(t.state, t.nextDueAt)],
+);
+
+export const routerActions = sqliteTable(
+  "router_actions",
+  {
+    id: text("id").primaryKey(),
+    enrollmentId: text("enrollment_id").notNull(),
+    stepIndex: integer("step_index").notNull(),
+    flowId: text("flow_id").notNull(),
+    prospectId: text("prospect_id").notNull(),
+    accountId: text("account_id"),
+    /** "linkedin" | "email" */
+    channel: text("channel").notNull(),
+    /** "li_invite" | "li_message" | "li_like" | "email" */
+    type: text("type").notNull(),
+    body: text("body"),
+    /** For "email": the FreeSender campaign the prospect is handed to. */
+    target: text("target"),
+    /** "needs_approval" | "approved" | "claimed" | "done" | "failed" | "skipped" | "cancelled" */
+    state: text("state").notNull(),
+    claimedAt: integer("claimed_at"),
+    doneAt: integer("done_at"),
+    /** "dry_run" | "browser" | "unipile" | "freesender" | "manual" */
+    executedBy: text("executed_by"),
+    result: text("result"),
+    error: text("error"),
+    createdAt: integer("created_at").notNull(),
+    updatedAt: integer("updated_at").notNull(),
+  },
+  (t) => [uniqueIndex("router_actions_step_idx").on(t.enrollmentId, t.stepIndex), index("router_actions_state_idx").on(t.state, t.accountId)],
+);
+
+export const routerEvents = sqliteTable(
+  "router_events",
+  {
+    id: text("id").primaryKey(),
+    prospectId: text("prospect_id"),
+    /** "linkedin" | "email" | "system" */
+    channel: text("channel").notNull(),
+    kind: text("kind").notNull(),
+    detail: text("detail"),
+    at: integer("at").notNull(),
+  },
+  (t) => [index("router_events_prospect_idx").on(t.prospectId, t.at), index("router_events_at_idx").on(t.at)],
+);

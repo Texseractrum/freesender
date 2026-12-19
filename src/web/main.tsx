@@ -15,6 +15,7 @@ import { RepliesPage } from "./routes/replies";
 import { ReportsPage } from "./routes/reports";
 import { SettingsPage } from "./routes/settings";
 import "./styles.css";
+import { FlowPage, FlowsPage, LinkedInPage, ProspectsPage, RouterPage } from "./routes/router";
 
 const rootRoute = createRootRoute({
   component: () => (
@@ -44,6 +45,11 @@ const routeTree = rootRoute.addChildren([
     app("/replies", RepliesPage),
     app("/reports", ReportsPage),
     app("/deliverability", DeliverabilityPage),
+    app("/router", RouterPage),
+    app("/prospects", ProspectsPage),
+    app("/flows", FlowsPage),
+    app("/flows/$id", FlowPage),
+    app("/linkedin", LinkedInPage),
     app("/settings", SettingsPage),
   ]),
 ]);

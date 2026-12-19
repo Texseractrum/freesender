@@ -1,5 +1,6 @@
 import { isEmailAddress, domainOf } from "../core/content/html";
 import { forwardToOwner, guessCategory, parseBounce, returnDate, stripQuoted } from "../core/inbound/classify";
+import { routerEmailReply } from "./router";
 import { classifyInbound, parseInbound } from "../core/inbound/parse";
 import { newId } from "../core/ids";
 import { bounceMeansDomainGone, isWebmail } from "../core/leads/verify";
@@ -189,11 +190,14 @@ export async function ingestInbound(env: Env, db: Database, input: IngestInput, 
       for (const address of people) {
         await addSuppression(db, { kind: "email", value: address, reason: "opt_out", note: address === fromAddress ? "Asked by reply to stop." : `Asked to stop, by reply from ${fromAddress}.`, source: "reply" });
         await stopSequencesFor(db, { email: address }, "unsubscribed", "Asked to stop.");
+        await routerEmailReply(db, address, true);
       }
       await audit(db, { actor: "system", action: "suppression.add", entity: "suppression", detail: { reason: "opt_out", via: "reply" } });
       await emitEvent(env, db, { type: "opt_out", address: fromAddress, via: "reply" });
     } else if (!helloReply) {
       for (const address of people) await stopSequencesFor(db, { email: address }, "replied", address === fromAddress ? "Replied." : `Replied from ${fromAddress}.`);
+      // Outreach router: a reply by email also stops every LinkedIn step for that person.
+      for (const address of people) await routerEmailReply(db, address, false);
       const domain = domainOf(fromAddress);
       if (campaign?.stopOnReply === "domain" && !isWebmail(domain)) {
         await stopSequencesFor(db, { domain, exceptWebmail: true }, "stopped", `Someone else at ${domain} replied.`, [campaign.id]);

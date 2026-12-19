@@ -14,6 +14,7 @@ import { mailboxesRoute } from "./routes/mailboxes";
 import { oauthRoute } from "./routes/oauth";
 import { aiRoute, backupRoute, keysRoute, webhooksRoute } from "./routes/platform";
 import { reportsRoute } from "./routes/reports";
+import { routerRoute } from "./routes/router";
 import { auditRoute, settingsRoute } from "./routes/settings";
 import { trackingRoute } from "./routes/tracking";
 import { countUsers, createDb, findApiKey, rememberAppOrigin } from "./store";
@@ -70,7 +71,7 @@ app.use("/api/*", async (c, next) => {
  * start sending, touch inboxes or settings, or reply to anyone.
  */
 function apiKeyMay(method: string, path: string): boolean {
-  const read = /^\/api\/(leads|campaigns|reports|suppressions|inbox|messages|deliverability)(\/|$)/;
+  const read = /^\/api\/(leads|campaigns|reports|suppressions|inbox|messages|deliverability|router)(\/|$)/;
   if (method === "GET") return read.test(path) && !path.endsWith("/raw");
   const write: [string, RegExp][] = [
     ["POST", /^\/api\/leads\/(import|verify)$/],
@@ -84,6 +85,15 @@ function apiKeyMay(method: string, path: string): boolean {
     ["POST", /^\/api\/campaigns\/[\w-]+\/leads\/[\w-]+\/stop$/],
     ["PATCH", /^\/api\/jobs\/[\w-]+$/],
     ["POST", /^\/api\/jobs\/[\w-]+\/(rerender|cancel)$/],
+    // Outreach router: a script may load prospects, build draft flows and enrol people, and the browser
+    // executor may claim approved LinkedIn actions, report on them and sync what LinkedIn shows.
+    // Approving, starting a flow and changing accounts stay with the owner.
+    ["POST", /^\/api\/router\/prospects\/import$/],
+    ["POST", /^\/api\/router\/prospects\/[\w-]+\/(replied|stop)$/],
+    ["POST", /^\/api\/router\/flows$/],
+    ["PATCH", /^\/api\/router\/flows\/[\w-]+$/],
+    ["POST", /^\/api\/router\/flows\/[\w-]+\/enroll$/],
+    ["POST", /^\/api\/router\/executor\/(claim|report|sync)$/],
   ];
   return write.some(([m, pattern]) => m === method && pattern.test(path));
 }
@@ -148,6 +158,7 @@ app.route("/api/keys", keysRoute);
 app.route("/api/webhooks", webhooksRoute);
 app.route("/api/ai", aiRoute);
 app.route("/api/backup", backupRoute);
+app.route("/api/router", routerRoute);
 
 app.all("/api/*", (c) => c.json({ error: "Not found." }, 404));
 
